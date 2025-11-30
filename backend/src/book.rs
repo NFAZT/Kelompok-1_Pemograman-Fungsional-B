@@ -18,5 +18,5 @@ pub struct NewBook {
     pub author: String,
     pub category: String,
     pub year: i32,
-    pub total_copies: i32, // input dari user
+    pub total_copies: i32,
 }

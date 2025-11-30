@@ -1,41 +1,48 @@
 use crate::book::Book;
 
-/// Mode pencarian yang didukung.
-#[derive(Debug, Clone, Copy)]
-pub enum SearchMode {
-    Title,
-    Author,
-    Category,
+#[derive(Debug, Clone)]
+pub struct SearchCriteria {
+    pub title:    Option<String>,
+    pub author:   Option<String>,
+    pub category: Option<String>,
+    pub year:     Option<i32>,
 }
 
-impl SearchMode {
-    /// Konversi dari string query (?mode=title/author/category) ke enum.
-    pub fn from_str(s: &str) -> Option<Self> {
-        match s {
-            "title" => Some(Self::Title),
-            "author" => Some(Self::Author),
-            "category" => Some(Self::Category),
-            _ => None,
-        }
-    }
-}
-
-/// Pure function: tidak mengubah input, tidak mengakses IO.
-/// Hanya mem-filter slice books berdasarkan mode & query.
-pub fn search_books(books: &[Book], mode: SearchMode, query: &str) -> Vec<Book> {
-    let q = query.to_lowercase();
-
+pub fn search_books(books: &[Book], criteria: &SearchCriteria) -> Vec<Book> {
     books
         .iter()
-        .filter(|book| {
-            let field = match mode {
-                SearchMode::Title => &book.title,
-                SearchMode::Author => &book.author,
-                SearchMode::Category => &book.category,
-            };
-
-            field.to_lowercase().contains(&q)
-        })
+        .filter(|book| matches_criteria(book, criteria))
         .cloned()
         .collect()
+}
+
+fn matches_criteria(book: &Book, c: &SearchCriteria) -> bool {
+    if let Some(ref title) = c.title {
+        if !book.title.to_lowercase().contains(&title.to_lowercase()) {
+            return false;
+        }
+    }
+
+    if let Some(ref author) = c.author {
+        if !book.author.to_lowercase().contains(&author.to_lowercase()) {
+            return false;
+        }
+    }
+
+    if let Some(ref category) = c.category {
+        if !book
+            .category
+            .to_lowercase()
+            .contains(&category.to_lowercase())
+        {
+            return false;
+        }
+    }
+
+    if let Some(year) = c.year {
+        if book.year != year {
+            return false;
+        }
+    }
+    true
 }

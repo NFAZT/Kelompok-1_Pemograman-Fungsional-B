@@ -17,12 +17,14 @@ const filteredBooks = ref<Book[]>([])
 const loading = ref(false)
 const error = ref<string | null>(null)
 
-// Search
-const searchQuery = ref('')
-const searchMode = ref<'title' | 'author' | 'category'>('title')
+//search
+const searchTitle = ref('')
+const searchAuthor = ref('')
+const searchCategory = ref('')
+const searchYear = ref<number | null>(null)
 const searching = ref(false)
 
-// Form tambah buku
+//tambah buku
 const showAddForm = ref(false)
 const newBookTitle = ref('')
 const newBookAuthor = ref('')
@@ -48,17 +50,38 @@ async function loadBooks() {
 }
 
 async function runSearch() {
-  if (!searchQuery.value.trim()) {
+  if (
+    !searchTitle.value.trim() &&
+    !searchAuthor.value.trim() &&
+    !searchCategory.value.trim() &&
+    (searchYear.value === null || searchYear.value === undefined)
+  ) {
     filteredBooks.value = books.value
     return
   }
+
   searching.value = true
   error.value = null
   try {
-    const params = new URLSearchParams({
-      q: searchQuery.value,
-      mode: searchMode.value,
-    })
+    const params = new URLSearchParams()
+
+    if (searchTitle.value.trim()) {
+      params.append('title', searchTitle.value.trim())
+    }
+    if (searchAuthor.value.trim()) {
+      params.append('author', searchAuthor.value.trim())
+    }
+    if (searchCategory.value.trim()) {
+      params.append('category', searchCategory.value.trim())
+    }
+    if (
+      searchYear.value !== null &&
+      searchYear.value !== undefined &&
+      !Number.isNaN(searchYear.value)
+    ) {
+      params.append('year', String(searchYear.value))
+    }
+
     const url = `http://127.0.0.1:8000/search?${params.toString()}`
     const res = await fetch(url)
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -145,112 +168,146 @@ onMounted(() => {
 
 <template>
   <AdminLayout title="Books">
-    <div class="space-y-4">
-      <!-- Header -->
+    <div class="min-h-full bg-gray-50 px-8 py-6 space-y-6">
       <div class="flex items-center justify-between">
         <div>
-          <h2 class="text-lg font-semibold">Daftar Buku</h2>
-          <p class="text-xs text-gray-500">
-            Kelola koleksi buku Sudut Buku (data dari MySQL via Axum)
+          <h2 class="text-xl font-semibold text-gray-900">Daftar Buku</h2>
+          <p class="text-sm text-gray-500">
+            Kelola koleksi buku Sudut Buku
           </p>
         </div>
         <button
-          class="px-3 py-2 text-sm rounded bg-indigo-600 text-white hover:bg-indigo-700"
+          class="px-4 py-2 text-sm font-medium rounded-full bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm"
           @click="showAddForm = true"
         >
           + Tambah Buku
         </button>
       </div>
 
-      <!-- Search -->
-      <section class="bg-white rounded border border-gray-200 p-3 space-y-2">
-        <div class="flex flex-wrap gap-2 items-center">
-          <label class="text-xs text-gray-600">Cari berdasarkan:</label>
-          <select
-            v-model="searchMode"
-            class="border border-gray-300 rounded px-2 py-1 text-xs"
-          >
-            <option value="title">Judul</option>
-            <option value="author">Penulis</option>
-            <option value="category">Kategori</option>
-          </select>
+      <section
+        class="bg-white rounded-2xl border border-gray-200 shadow-sm px-6 py-5 space-y-4"
+      >
+        <h3 class="text-sm font-semibold text-gray-900">Filter buku</h3>
 
-          <input
-            v-model="searchQuery"
-            type="text"
-            class="flex-1 min-w-[160px] border border-gray-300 rounded px-2 py-1 text-xs"
-            placeholder="Ketik kata kunci..."
-            @keyup.enter="runSearch"
-          />
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div class="space-y-1">
+            <label class="text-xs font-medium text-gray-700">Judul</label>
+            <input
+              v-model="searchTitle"
+              type="text"
+              class="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              placeholder="Cari judul..."
+              @keyup.enter="runSearch"
+            />
+          </div>
 
+          <div class="space-y-1">
+            <label class="text-xs font-medium text-gray-700">Penulis</label>
+            <input
+              v-model="searchAuthor"
+              type="text"
+              class="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              placeholder="Cari penulis..."
+              @keyup.enter="runSearch"
+            />
+          </div>
+
+          <div class="space-y-1">
+            <label class="text-xs font-medium text-gray-700">Kategori</label>
+            <input
+              v-model="searchCategory"
+              type="text"
+              class="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              placeholder="Cari kategori..."
+              @keyup.enter="runSearch"
+            />
+          </div>
+
+          <div class="space-y-1">
+            <label class="text-xs font-medium text-gray-700">Tahun</label>
+            <input
+              v-model.number="searchYear"
+              type="number"
+              class="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              placeholder="Tahun terbit..."
+              @keyup.enter="runSearch"
+            />
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3">
           <button
-            class="px-3 py-1.5 text-xs rounded bg-emerald-600 text-white hover:bg-emerald-700"
+            class="px-4 py-2 text-xs font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm"
             @click="runSearch"
           >
             Cari
           </button>
-
-          <span v-if="searching" class="text-[10px] text-gray-500">
-            Mencari (parallel)...
+          <span class="text-[11px] text-gray-500">
+            Kombinasikan filter. Hanya buku yang cocok dengan semua kriteria
+            yang akan ditampilkan.
+          </span>
+          <span v-if="searching" class="text-[11px] text-gray-400">
+            Mencari...
           </span>
         </div>
-
-        <p class="text-[10px] text-gray-400">
-          Endpoint: <code>/search?mode={{ searchMode }}&amp;q={{ searchQuery }}</code>
-        </p>
       </section>
 
-      <!-- Error -->
       <p v-if="error" class="text-sm text-red-600">{{ error }}</p>
 
-      <!-- Tabel -->
-      <section class="bg-white rounded border border-gray-200 overflow-hidden">
-        <div class="px-3 py-2 border-b border-gray-200 flex justify-between items-center">
-          <span class="text-sm font-semibold">Data Buku</span>
+      <section
+        class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden"
+      >
+        <div
+          class="px-6 py-3 border-b border-gray-200 flex justify-between items-center"
+        >
+          <span class="text-sm font-semibold text-gray-900">Data Buku</span>
           <span class="text-xs text-gray-500">
             {{ filteredBooks.length }} / {{ books.length }} buku
           </span>
         </div>
 
-        <table class="w-full border-collapse text-xs">
-          <thead class="bg-gray-100 text-left">
+        <table class="w-full text-xs text-left">
+          <thead class="bg-gray-50 text-gray-600">
             <tr>
-              <th class="border p-2">ID</th>
-              <th class="border p-2">Judul</th>
-              <th class="border p-2">Penulis</th>
-              <th class="border p-2">Kategori</th>
-              <th class="border p-2">Tahun</th>
-              <th class="border p-2">Stok</th>
-              <th class="border p-2">Aksi</th>
+              <th class="px-6 py-3 font-medium">ID</th>
+              <th class="px-6 py-3 font-medium">Judul</th>
+              <th class="px-6 py-3 font-medium">Penulis</th>
+              <th class="px-6 py-3 font-medium">Kategori</th>
+              <th class="px-6 py-3 font-medium">Tahun</th>
+              <th class="px-6 py-3 font-medium">Stok</th>
+              <th class="px-6 py-3 font-medium text-right">Aksi</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody class="divide-y divide-gray-100">
             <tr
               v-for="book in filteredBooks"
               :key="book.id"
               class="hover:bg-gray-50"
             >
-              <td class="border p-2">{{ book.id }}</td>
-              <td class="border p-2 font-medium">{{ book.title }}</td>
-              <td class="border p-2">{{ book.author }}</td>
-              <td class="border p-2">{{ book.category }}</td>
-              <td class="border p-2">{{ book.year }}</td>
-              <td class="border p-2">
+              <td class="px-6 py-3 text-gray-500">{{ book.id }}</td>
+              <td class="px-6 py-3 font-medium text-gray-900">
+                {{ book.title }}
+              </td>
+              <td class="px-6 py-3 text-gray-700">{{ book.author }}</td>
+              <td class="px-6 py-3 text-gray-700">{{ book.category }}</td>
+              <td class="px-6 py-3 text-gray-700">{{ book.year }}</td>
+              <td class="px-6 py-3">
                 <span
-                  class="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                  class="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold"
                   :class="book.available_copies > 0
-                    ? 'bg-emerald-100 text-emerald-700'
-                    : 'bg-red-100 text-red-700'"
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : 'bg-red-50 text-red-700'"
                 >
-                  <!-- kalau ada stok, tampilkan sisa/total, kalau tidak 'Stok habis' -->
-                  {{ book.available_copies > 0
-                    ? `Ready (${book.available_copies}/${book.total_copies})`
-                    : 'Stok habis' }}
+                  {{
+                    book.available_copies > 0
+                      ? `Ready (${book.available_copies}/${book.total_copies})`
+                      : 'Stok habis'
+                  }}
                 </span>
               </td>
-              <td class="border p-2">
+              <td class="px-6 py-3 text-right">
                 <button
-                  class="px-2 py-1 text-[11px] rounded bg-red-600 text-white hover:bg-red-700"
+                  class="inline-flex px-3 py-1.5 text-[11px] rounded-full bg-red-600 text-white hover:bg-red-700"
                   @click="deleteBook(book.id)"
                 >
                   Hapus
@@ -259,7 +316,10 @@ onMounted(() => {
             </tr>
 
             <tr v-if="!loading && filteredBooks.length === 0">
-              <td colspan="7" class="border p-2 text-center text-gray-500">
+              <td
+                colspan="7"
+                class="px-6 py-6 text-center text-gray-500 text-xs"
+              >
                 Tidak ada buku yang cocok.
               </td>
             </tr>
@@ -267,68 +327,75 @@ onMounted(() => {
         </table>
       </section>
 
-      <!-- Form Tambah Buku (modal sederhana) -->
       <div
         v-if="showAddForm"
-        class="fixed inset-0 bg-black/40 flex items-center justify-center"
+        class="fixed inset-0 bg-black/30 flex items-center justify-center z-50"
       >
-        <div class="bg-white rounded shadow-lg w-full max-w-md p-4 space-y-3">
-          <h3 class="text-sm font-semibold mb-1">Tambah Buku Baru</h3>
+        <div
+          class="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4"
+        >
+          <h3 class="text-sm font-semibold text-gray-900">
+            Tambah Buku Baru
+          </h3>
 
-          <div class="space-y-2 text-xs">
+          <div class="space-y-3 text-xs">
             <div>
-              <label class="block mb-1">Judul</label>
+              <label class="block mb-1 text-gray-700">Judul</label>
               <input
                 v-model="newBookTitle"
                 type="text"
-                class="w-full border border-gray-300 rounded px-2 py-1"
+                class="w-full border border-gray-200 rounded-lg px-3 py-2"
               />
             </div>
             <div>
-              <label class="block mb-1">Penulis</label>
+              <label class="block mb-1 text-gray-700">Penulis</label>
               <input
                 v-model="newBookAuthor"
                 type="text"
-                class="w-full border border-gray-300 rounded px-2 py-1"
+                class="w-full border border-gray-200 rounded-lg px-3 py-2"
               />
             </div>
             <div>
-              <label class="block mb-1">Kategori</label>
+              <label class="block mb-1 text-gray-700">Kategori</label>
               <input
                 v-model="newBookCategory"
                 type="text"
-                class="w-full border border-gray-300 rounded px-2 py-1"
+                class="w-full border border-gray-200 rounded-lg px-3 py-2"
               />
             </div>
-            <div>
-              <label class="block mb-1">Tahun</label>
-              <input
-                v-model.number="newBookYear"
-                type="number"
-                class="w-full border border-gray-300 rounded px-2 py-1"
-              />
-            </div>
-            <div>
-              <label class="block mb-1">Jumlah Eksemplar</label>
-              <input
-                v-model.number="newBookCopies"
-                type="number"
-                min="1"
-                class="w-full border border-gray-300 rounded px-2 py-1"
-              />
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block mb-1 text-gray-700">Tahun</label>
+                <input
+                  v-model.number="newBookYear"
+                  type="number"
+                  class="w-full border border-gray-200 rounded-lg px-3 py-2"
+                />
+              </div>
+              <div>
+                <label class="block mb-1 text-gray-700">
+                  Jumlah Eksemplar
+                </label>
+                <input
+                  v-model.number="newBookCopies"
+                  type="number"
+                  min="1"
+                  class="w-full border border-gray-200 rounded-lg px-3 py-2"
+                />
+              </div>
             </div>
           </div>
 
-          <div class="flex justify-end gap-2 mt-3">
+          <div class="flex justify-end gap-2 mt-2">
             <button
-              class="px-3 py-1.5 text-xs rounded border border-gray-300"
+              class="px-3 py-1.5 text-xs rounded-full border border-gray-300 text-gray-700"
               @click="showAddForm = false"
               :disabled="saving"
             >
               Batal
             </button>
             <button
-              class="px-3 py-1.5 text-xs rounded bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
+              class="px-4 py-1.5 text-xs rounded-full bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
               @click="addBook"
               :disabled="saving"
             >

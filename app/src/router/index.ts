@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import DashboardView from '../views/DashboardView.vue'
 import BooksView from '../views/BooksView.vue'
-import MembersView from '../views/MembersView.vue'   // <-- ini penting
+import MembersView from '../views/MembersView.vue'
 import LoansView from '../views/LoansView.vue'
 
 const routes = [
@@ -9,7 +9,7 @@ const routes = [
   { path: '/dashboard', name: 'Dashboard', component: DashboardView },
   { path: '/books', name: 'Books', component: BooksView },
   { path: '/members', name: 'Members', component: MembersView },
-  { path: '/loans', name: 'Loans', component: LoansView }, // <—
+  { path: '/loans', name: 'Loans', component: LoansView },
 ]
 
 const router = createRouter({

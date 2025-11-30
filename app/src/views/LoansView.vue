@@ -32,6 +32,9 @@ const books = ref<Book[]>([])
 const members = ref<Member[]>([])
 const loans = ref<Loan[]>([])
 
+const searchQuery = ref('')
+const statusFilter = ref<'Semua' | 'Dipinjam' | 'Dikembalikan'>('Semua')
+
 const loading = ref(false)
 const error = ref<string | null>(null)
 
@@ -67,15 +70,10 @@ const enrichedLoans = computed(() => {
     const due = new Date(loan.due_at)
     const returned = loan.returned_at ? new Date(loan.returned_at) : null
 
-    let status = 'Dipinjam'
-    let isLate = false
+    const isReturned = !!returned
+    const isLate = !isReturned && now > due
 
-    if (returned) {
-      status = 'Selesai'
-    } else if (now > due) {
-      status = 'Terlambat'
-      isLate = true
-    }
+    const status = isReturned ? 'Dikembalikan' : 'Dipinjam'
 
     return {
       ...loan,
@@ -84,6 +82,25 @@ const enrichedLoans = computed(() => {
       status,
       isLate,
     }
+  })
+})
+
+const visibleLoans = computed(() => {
+  const q = searchQuery.value.toLowerCase().trim()
+  const s = statusFilter.value
+
+  return enrichedLoans.value.filter((l) => {
+    const matchesText =
+      !q ||
+      l.bookTitle.toLowerCase().includes(q) ||
+      l.memberName.toLowerCase().includes(q)
+
+    const matchesStatus =
+      s === 'Semua' ||
+      (s === 'Dipinjam' && l.status === 'Dipinjam') ||
+      (s === 'Dikembalikan' && l.status === 'Dikembalikan')
+
+    return matchesText && matchesStatus
   })
 })
 
@@ -196,17 +213,17 @@ onMounted(() => {
 
 <template>
   <AdminLayout title="Loans">
-    <div class="space-y-4">
+    <div class="min-h-full bg-gray-50 px-8 py-6 space-y-6">
       <!-- Header -->
       <div class="flex items-center justify-between">
         <div>
-          <h2 class="text-lg font-semibold">Data Peminjaman</h2>
-          <p class="text-xs text-gray-500">
-            Catatan siapa meminjam buku apa, kapan, dan statusnya.
+          <h2 class="text-xl font-semibold text-gray-900">Peminjaman</h2>
+          <p class="text-sm text-gray-500">
+            Kelola transaksi peminjaman dan pengembalian
           </p>
         </div>
         <button
-          class="px-3 py-2 text-sm rounded bg-indigo-600 text-white hover:bg-indigo-700"
+          class="px-4 py-2 text-sm font-medium rounded-full bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm"
           @click="showAddForm = true"
         >
           + Peminjaman Baru
@@ -215,63 +232,108 @@ onMounted(() => {
 
       <p v-if="error" class="text-sm text-red-600">{{ error }}</p>
 
+      <!-- Filter bar -->
+      <section
+        class="bg-white rounded-2xl border border-gray-200 shadow-sm px-6 py-4 space-y-3"
+      >
+        <div class="flex flex-wrap items-end gap-4">
+          <div class="flex-1 min-w-[220px] space-y-1">
+            <label class="text-xs font-medium text-gray-700">Pencarian</label>
+            <input
+              v-model="searchQuery"
+              type="text"
+              class="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              placeholder="Cari buku atau anggota"
+            />
+          </div>
+
+          <div class="w-40 space-y-1">
+            <label class="text-xs font-medium text-gray-700">Status</label>
+            <select
+              v-model="statusFilter"
+              class="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+            >
+              <option value="Semua">Semua</option>
+              <option value="Dipinjam">Dipinjam</option>
+              <option value="Dikembalikan">Dikembalikan</option>
+            </select>
+          </div>
+
+          <button
+            class="px-4 py-2 text-xs font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm"
+          >
+            Filter
+          </button>
+        </div>
+      </section>
+
       <!-- Tabel loans -->
-      <section class="bg-white rounded border border-gray-200 overflow-hidden">
-        <div class="px-3 py-2 border-b border-gray-200 flex justify-between items-center">
-          <span class="text-sm font-semibold">Daftar Peminjaman</span>
+      <section
+        class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden"
+      >
+        <div
+          class="px-6 py-3 border-b border-gray-200 flex justify-between items-center"
+        >
+          <span class="text-sm font-semibold text-gray-900">
+            Daftar Peminjaman
+          </span>
           <span class="text-xs text-gray-500">
-            {{ enrichedLoans.length }} peminjaman
+            {{ visibleLoans.length }} peminjaman
           </span>
         </div>
 
-        <table class="w-full border-collapse text-xs">
-          <thead class="bg-gray-100 text-left">
+        <table class="w-full text-xs text-left">
+          <thead class="bg-gray-50 text-gray-600">
             <tr>
-              <th class="border p-2">ID</th>
-              <th class="border p-2">Anggota</th>
-              <th class="border p-2">Buku</th>
-              <th class="border p-2">Dipinjam</th>
-              <th class="border p-2">Jatuh Tempo</th>
-              <th class="border p-2">Dikembalikan</th>
-              <th class="border p-2">Status</th>
-              <th class="border p-2">Aksi</th>
+              <th class="px-4 py-2 font-medium">ID</th>
+              <th class="px-4 py-2 font-medium">Buku</th>
+              <th class="px-4 py-2 font-medium">Anggota</th>
+              <th class="px-4 py-2 font-medium">Tanggal Pinjam</th>
+              <th class="px-4 py-2 font-medium">Jatuh Tempo</th>
+              <th class="px-4 py-2 font-medium">Status</th>
+              <th class="px-4 py-2 font-medium text-right">Aksi</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody class="divide-y divide-gray-100">
             <tr
-              v-for="loan in enrichedLoans"
+              v-for="loan in visibleLoans"
               :key="loan.id"
               class="hover:bg-gray-50"
             >
-              <td class="border p-2">{{ loan.id }}</td>
-              <td class="border p-2">{{ loan.memberName }}</td>
-              <td class="border p-2">{{ loan.bookTitle }}</td>
-              <td class="border p-2">{{ formatDate(loan.borrowed_at) }}</td>
-              <td class="border p-2">{{ formatDate(loan.due_at) }}</td>
-              <td class="border p-2">
-                {{ loan.returned_at ? formatDate(loan.returned_at) : '-' }}
+              <td class="px-4 py-2 text-gray-500">{{ loan.id }}</td>
+              <td class="px-4 py-2 font-medium text-gray-900">
+                {{ loan.bookTitle }}
               </td>
-              <td class="border p-2">
+              <td class="px-4 py-2 text-gray-700">
+                {{ loan.memberName }}
+              </td>
+              <td class="px-4 py-2 text-gray-700">
+                {{ formatDate(loan.borrowed_at) }}
+              </td>
+              <td class="px-4 py-2 text-gray-700">
+                {{ formatDate(loan.due_at) }}
+              </td>
+              <td class="px-4 py-2">
                 <span
-                  :class="[
-                    'px-2 py-0.5 rounded-full text-[10px] font-medium',
-                    loan.status === 'Selesai'
-                      ? 'bg-emerald-100 text-emerald-700'
+                  class="inline-flex px-3 py-1 rounded-full text-[11px] font-semibold"
+                  :class="
+                    loan.status === 'Dikembalikan'
+                      ? 'bg-emerald-50 text-emerald-700'
                       : loan.isLate
-                      ? 'bg-red-100 text-red-700'
-                      : 'bg-amber-100 text-amber-700',
-                  ]"
+                      ? 'bg-red-50 text-red-700'
+                      : 'bg-amber-50 text-amber-700'
+                  "
                 >
                   {{ loan.status }}
                 </span>
               </td>
-              <td class="border p-2">
+              <td class="px-4 py-2 text-right">
                 <button
                   v-if="!loan.returned_at"
-                  class="px-2 py-1 text-[11px] rounded bg-emerald-600 text-white hover:bg-emerald-700"
+                  class="inline-flex px-3 py-1.5 text-[11px] rounded-full bg-emerald-600 text-white hover:bg-emerald-700"
                   @click="returnLoan(loan.id)"
                 >
-                  Kembalikan
+                  Tandai sudah dikembalikan
                 </button>
                 <span
                   v-else
@@ -282,8 +344,11 @@ onMounted(() => {
               </td>
             </tr>
 
-            <tr v-if="!loading && enrichedLoans.length === 0">
-              <td colspan="8" class="border p-2 text-center text-gray-500">
+            <tr v-if="!loading && visibleLoans.length === 0">
+              <td
+                colspan="7"
+                class="px-4 py-4 text-center text-gray-500 text-xs"
+              >
                 Belum ada peminjaman.
               </td>
             </tr>
@@ -291,20 +356,25 @@ onMounted(() => {
         </table>
       </section>
 
-      <!-- Form peminjaman baru -->
+      <!-- Modal peminjaman baru (pakai punyamu, cuma styling sudah oke) -->
+      <!-- (biarkan script & markup modal yang kamu punya, atau kalau mau kita poles lagi nanti) -->
       <div
         v-if="showAddForm"
-        class="fixed inset-0 bg-black/40 flex items-center justify-center"
+        class="fixed inset-0 bg-black/40 flex items-center justify-center z-50"
       >
-        <div class="bg-white rounded shadow-lg w-full max-w-md p-4 space-y-3 text-xs">
-          <h3 class="text-sm font-semibold mb-1">Peminjaman Baru</h3>
+        <div
+          class="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4 text-xs"
+        >
+          <h3 class="text-sm font-semibold text-gray-900">
+            Peminjaman Baru
+          </h3>
 
-          <div class="space-y-2">
+          <div class="space-y-3">
             <div>
-              <label class="block mb-1">Anggota</label>
+              <label class="block mb-1 text-gray-700">Anggota</label>
               <select
                 v-model.number="selectedMemberId"
-                class="w-full border border-gray-300 rounded px-2 py-1"
+                class="w-full border border-gray-200 rounded-lg px-3 py-2"
               >
                 <option :value="null" disabled>Pilih anggota...</option>
                 <option
@@ -318,10 +388,10 @@ onMounted(() => {
             </div>
 
             <div>
-              <label class="block mb-1">Buku</label>
+              <label class="block mb-1 text-gray-700">Buku</label>
               <select
                 v-model.number="selectedBookId"
-                class="w-full border border-gray-300 rounded px-2 py-1"
+                class="w-full border border-gray-200 rounded-lg px-3 py-2"
               >
                 <option :value="null" disabled>Pilih buku (tersedia)...</option>
                 <option
@@ -332,32 +402,31 @@ onMounted(() => {
                   {{ b.title }} – {{ b.author }} (sisa {{ b.available_copies }})
                 </option>
               </select>
-              <p class="text-[10px] text-gray-500 mt-1">
-                Hanya buku dengan <b>stok &gt; 0</b> (available_copies) yang bisa dipinjam.
-              </p>
             </div>
 
             <div>
-              <label class="block mb-1">Tanggal Jatuh Tempo</label>
+              <label class="block mb-1 text-gray-700">
+                Tanggal Jatuh Tempo
+              </label>
               <input
                 v-model="dueDate"
                 type="date"
                 :min="today"
-                class="w-full border border-gray-300 rounded px-2 py-1"
+                class="w-full border border-gray-200 rounded-lg px-3 py-2"
               />
             </div>
           </div>
 
-          <div class="flex justify-end gap-2 mt-3">
+          <div class="flex justify-end gap-2 mt-2">
             <button
-              class="px-3 py-1.5 rounded border border-gray-300"
+              class="px-3 py-1.5 rounded-full border border-gray-300 text-gray-700"
               @click="showAddForm = false"
               :disabled="saving"
             >
               Batal
             </button>
             <button
-              class="px-3 py-1.5 rounded bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
+              class="px-4 py-1.5 rounded-full bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
               @click="createLoan"
               :disabled="saving"
             >
